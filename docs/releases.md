@@ -14,17 +14,34 @@ are additional release attachments, not files inside the plugin archive.
 1. Prepare and merge the plugin source and version bump into `main`. Update both
    the plugin's `package.json` and `package-lock.json`. Do not calculate the
    release checksum from a separate local build.
-2. Select **Prepare signed plugin release** in Actions, choose `main`, and enter
-   the top-level plugin directory, for example `ai-assistant`. The workflow
-   derives the version and archive name from the committed package metadata.
+2. Start the release locally with the launcher script:
+
+   ```sh
+   node scripts/start-plugin-release.mjs <plugin> [remote]
+   ```
+
+   `remote` defaults to `origin` (pass `upstream` if your `origin` is a fork).
+   The launcher fetches `main`, creates and pushes a signed
+   `<plugin>-<version>` annotated tag, verifies its signature on GitHub, creates
+   the draft release, and dispatches **Prepare signed plugin release** on `main`
+   with `expected_source` pinned to that commit SHA so the workflow rejects the
+   run if `main` advances before dispatch.
+
+   Alternatively, you can trigger **Prepare signed plugin release** directly
+   from GitHub Actions on `main` (entering the top-level plugin directory, for
+   example `ai-assistant`). When no pre-existing tag or draft exists, Actions
+   falls back to creating a lightweight unsigned tag and draft release. The
+   workflow always derives the version and archive name from the committed
+   package metadata.
 3. Actions checks out the exact workflow commit, installs with `npm ci`, builds,
    and runs the existing `npm run package` command. It attests that archive in
    the producing job, then passes the archive and provenance to a separate
    publishing job. It accepts neither arbitrary source refs nor prebuilt uploads
    as inputs.
 4. The publishing job verifies the provenance's workflow identity and source
-   commit, signs the archive, and creates the release tag at that source commit.
-   It stages three attachments on a **draft** release:
+   commit, signs the archive, and reuses the existing tag and draft release (or
+   creates a lightweight tag and draft if absent). It stages three attachments
+   on that **draft** release:
    - `<package>.tar.gz`
    - `<package>.tar.gz.sigstore.json`
    - `<package>.tar.gz.intoto.jsonl`
